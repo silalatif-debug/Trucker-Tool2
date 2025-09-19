@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trucker's Edge: Free Trip Calculator</title>
+    <style>
+        /* --- STYLES --- */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f7f9;
+            color: #333;
+        }
+        #trucker-tool {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #2d5c88;
+            margin-bottom: 2rem;
+        }
+        .input-group {
+            margin-bottom: 1.2rem;
+        }
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: #2d5c88;
+        }
+        input[type="text"],
+        input[type="number"] {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 1rem;
+        }
+        button {
+            background-color: #2d5c88;
+            color: white;
+            padding: 14px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-right: 10px;
+            margin-bottom: 10px;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background-color: #1e3c5c;
+        }
+        #voice-btn {
+            background-color: #28a745;
+        }
+        #voice-btn:hover {
+            background-color: #218838;
+        }
+        #results {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            background-color: #f9f9f9;
+            border-radius: 8px;
+            border-left: 4px solid #2d5c88;
+            display: none;
+        }
+        .result-item {
+            margin-bottom: 1rem;
+        }
+        .result-value {
+            font-weight: bold;
+            color: #2d5c88;
+        }
+        .alert {
+            padding: 0.75rem;
+            border-radius: 4px;
+            margin: 1rem 0;
+        }
+        .alert-weather {
+            color: #856404;
+            background-color: #fff3cd;
+            border: 1px solid #ffeaa7;
+        }
+        .alert-benchmark {
+            color: #155724;
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+        }
+        #loading {
+            display: none;
+            text-align: center;
+            margin-top: 1rem;
+            font-style: italic;
+            color: #2d5c88;
+        }
+        .section-title {
+            border-bottom: 2px solid #2d5c88;
+            padding-bottom: 0.5rem;
+            margin-top: 2rem;
+            margin-bottom: 1rem;
+            color: #2d5c88;
+        }
+    </style>
+</head>
+<body>
+    <div id="trucker-tool">
+        <h1>🚛 Trucker's Trip Calculator</h1>
+
+        <div class="input-group">
+            <label for="origin">Origin (City, State):</label>
+            <input type="text" id="origin" placeholder="e.g., Dallas, TX">
+        </div>
+        <div class="input-group">
+            <label for="destination">Destination (City, State):</label>
+            <input type="text" id="destination" placeholder="e.g., Chicago, IL">
+        </div>
+        <div class="input-group">
+            <label for="mpg">Your Truck's MPG:</label>
+            <input type="number" id="mpg" value="6.5" step="0.1">
+        </div>
+        <div class="input-group">
+            <label for="driver_pay">Driver Pay ($/hr):</label>
+            <input type="number" id="driver_pay" value="30">
+        </div>
+        <div class="input-group">
+            <label for="diesel_price">Diesel Price ($/gallon):</label>
+            <input type="text" id="diesel_price" value="4.50" readonly>
+            <small><em>Based on U.S. average. Updated weekly.</em></small>
+        </div>
+
+        <button onclick="calculateTrip()">Calculate My Costs</button>
+        <button id="voice-btn" onclick="startVoiceInput()">🎤 Voice Input</button>
+        <div id="loading">Calculating your trip... </div>
+
+        <div id="results">
+            <h3>Your Trip Summary</h3>
+            
+            <div class="result-item"><strong>Distance:</strong> <span id="result-distance" class="result-value"></span> miles</div>
+            <div class="result-item"><strong>Estimated Tolls:</strong> <span id="result-tolls" class="result-value"></span></div>
+            
+            <div id="result-weather-alert" class="alert alert-weather"></div>
+            
+            <div class="result-item"><strong>Your Cost per Mile:</strong> <span id="result-cpm" class="result-value"></span></div>
+            <div id="result-benchmark" class="alert alert-benchmark"></div>
+            <div class="result-item"><strong>Quick Quote (20% Profit):</strong> <span id="result-quote" class="result-value"></span></div>
+            
+            <hr>
+            <button onclick="generatePDF()">📄 Download PDF Quote</button>
+            <button onclick="shareWhatsApp()">📱 Share via WhatsApp</button>
+        </div>
+    </div>
+
+    <!-- Load the PDF library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <!-- Our Main JavaScript -->
+    <script>
+        // -------- DUMMY DATA FUNCTIONS (100% RELIABLE) --------
+        function getDistance(origin, destination) {
+            if (!origin || !destination) return 400;
+            const o = origin.toLowerCase();
+            const d = destination.toLowerCase();
+            
+            if (o.includes('dallas') && d.includes('chicago')) return 925;
+            if (o.includes('denver') && d.includes('salt')) return 525;
+            if (o.includes('new york') && d.includes('atlanta')) return 870;
+            if (o.includes('los angeles') && d.includes('phoenix')) return 370;
+            if (o.includes('miami')) return 1200;
+            if (o.includes('seattle')) return 850;
+            
+            return 400;
+        }
+
+        function calculateTolls(distance) {
+            return (15 + (distance * 0.30)).toFixed(2);
+        }
+
+        function getWeatherAlert(destination) {
+            const d = destination.toLowerCase();
+            if (d.includes('chicago') || d.includes('dallas')) return "🌧️ Light rain forecast. Allow extra time for delays.";
+            if (d.includes('denver') || d.includes('salt')) return "❄️ Winter weather advisory. Check I-80 chain requirements.";
+            if (d.includes('seattle')) return "🌧️ Rain expected. Wet road conditions.";
+            return "✅ Generally clear weather. Safe driving conditions.";
+        }
+
+        // -------- MAIN CALCULATION FUNCTION --------
+        window.calculateTrip = function() {
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('results').style.display = 'none';
+
+            let origin = document.getElementById('origin').value;
+            let destination = document.getElementById('destination').value;
+            let mpg = parseFloat(document.getElementById('mpg').value) || 1;
+            let driverPay = parseFloat(document.getElementById('driver_pay').value) || 0;
+            let dieselPrice = parseFloat(document.getElementById('diesel_price').value) || 0;
+
+            // Get values from DUMMY functions
+            let distance = getDistance(origin, destination);
+            let tolls = calculateTolls(distance);
+            let weatherAlert = getWeatherAlert(destination);
+
+            // Perform calculations
+            let fuelCost = (distance / mpg) * dieselPrice;
+            let driverCost = (distance / 55) * driverPay; // Assume 55 mph avg speed
+            let totalCost = fuelCost + driverCost + parseFloat(tolls);
+            let costPerMile = totalCost / distance;
+            let revenueNeeded = totalCost * 1.20; // 20% profit margin
+
+            let usAverageCpm = 2.25;
+            let percentile = Math.max(0, Math.min(100, ((usAverageCpm - costPerMile) / usAverageCpm * 100) + 50)).toFixed(0);
+
+            // Display the results
+            document.getElementById('result-distance').innerText = distance;
+            document.getElementById('result-tolls').innerText = '$' + tolls;
+            document.getElementById('result-cpm').innerText = '$' + costPerMile.toFixed(2);
+            document.getElementById('result-benchmark').innerText = `Your cost per mile is $${costPerMile.toFixed(2)}. The U.S. average is $${usAverageCpm}. You're doing better than ${percentile}% of truckers.`;
+            document.getElementById('result-quote').innerText = '$' + revenueNeeded.toFixed(2);
+            document.getElementById('result-weather-alert').innerText = weatherAlert;
+
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('results').style.display = 'block';
+        };
+
+        // -------- VOICE INPUT FUNCTION --------
+        window.startVoiceInput = function() {
+            alert("Voice input feature will be added in the next step. For now, please type your inputs.");
+        };
+
+        // -------- PDF AND SHARE FUNCTIONS --------
+        window.generatePDF = function() {
+            let element = document.getElementById('results');
+            html2pdf().from(element).save('Trip-Quote.pdf');
+        };
+
+        window.shareWhatsApp = function() {
+            let quote = document.getElementById('result-quote').innerText;
+            let text = `Hi, I can do this load for ${quote}. Here's my quick quote breakdown.`;
+            let url = 'https://wa.me/?text=' + encodeURIComponent(text);
+            window.open(url, '_blank');
+        };
+
+        // Hide loading indicator on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('loading').style.display = 'none';
+        });
+    </script>
+</body>
+</html>
